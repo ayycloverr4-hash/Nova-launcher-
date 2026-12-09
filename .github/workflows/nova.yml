@@ -1,0 +1,51 @@
+name: Build Nova Launcher
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get launcher source
+        uses: actions/checkout@v4
+        with:
+          repository: ZalithLauncher/ZalithLauncher
+          ref: ed8a5c873b25f19d08aef5bdfc1084fd9aff836c
+          path: launcher
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Apply Nova branding
+        run: |
+          pip install pillow
+          python3 nova_rebrand.py launcher
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build JRE JAR files
+        working-directory: launcher
+        run: |
+          chmod +x gradlew
+          mkdir out
+          ./gradlew jre_lwjgl3glfw:build --no-daemon
+
+      - name: Build APK
+        working-directory: launcher
+        env:
+          ZL_BUILD_TYPE: RELEASE
+        run: ./gradlew ZalithLauncher:assembleRelease -Darch=arm64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NovaLauncher-arm64
+          path: launcher/ZalithLauncher/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          
